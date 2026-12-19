@@ -74,6 +74,7 @@ def _key_vendor(spec: str) -> str | None:
         "whisper-local",
         "chatgpt",
         "codex",
+        "claudecode",
     }:
         return None
     if vendor == "structured":
@@ -1316,6 +1317,7 @@ def build_parser() -> argparse.ArgumentParser:
     mcp.add_argument("--http", metavar="127.0.0.1:8766")
     mcp.set_defaults(func=cmd_mcp)
     speech = sub.add_parser("speech-model", help="download, inspect or remove on-device speech models")
+    speech.set_defaults(func=cmd_speech_model)
     speech_sub = speech.add_subparsers(dest="speech_action", required=True)
     speech_sub.add_parser("status", help="show whether speech models are installed")
     for action in ("install", "remove"):
@@ -1458,7 +1460,9 @@ def cmd_serve(args):
         asyncio.run(serve(args.host, args.port, cfg))
     except OSError as exc:
         # 48 on macOS, 98 on Linux; Windows sockets report WSAEADDRINUSE (10048).
-        if exc.errno in (errno.EADDRINUSE, getattr(errno, "WSAEADDRINUSE", None)):
+        # Where WSAEADDRINUSE does not exist, fall back to EADDRINUSE, not None: an
+        # OSError without an errno (a refused ~/.openskydive) is not a busy port.
+        if exc.errno in (errno.EADDRINUSE, getattr(errno, "WSAEADDRINUSE", errno.EADDRINUSE)):
             check = f"netstat -ano | findstr :{args.port}" if sys.platform == "win32" else f"lsof -i :{args.port}"
             print(
                 f"error: port {args.port} is already in use. Another brain may be running "
